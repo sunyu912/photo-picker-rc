@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Favorites - Photo Picker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        header {
+            text-align: center;
+            padding: 20px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 30px;
+        }
+        h1 { font-size: 2rem; margin-bottom: 10px; }
+        .subtitle { color: #888; font-size: 1.1rem; }
+        .actions {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+        .back-btn { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .back-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4); }
+        .export-btn { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; }
+        .export-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(17, 153, 142, 0.4); }
+        .clear-btn { background: linear-gradient(135deg, #f5576c 0%, #f093fb 100%); color: white; }
+        .clear-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(245, 87, 108, 0.4); }
+
+        .photo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 20px;
+        }
+
+        .photo-card {
+            background: #0f0f23;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .photo-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+        }
+        .photo-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .photo-card .photo-info {
+            padding: 12px;
+            background: linear-gradient(145deg, #1a1a3a, #0f0f23);
+        }
+        .photo-card .photo-name {
+            font-size: 0.85rem;
+            color: #4fc3f7;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 10px;
+        }
+        .photo-card .remove-btn {
+            width: 100%;
+            padding: 8px;
+            font-size: 0.85rem;
+            background: linear-gradient(135deg, #f5576c 0%, #f093fb 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .photo-card .remove-btn:hover {
+            opacity: 0.9;
+            transform: scale(1.02);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        .empty-state h2 { font-size: 1.5rem; margin-bottom: 10px; color: #888; }
+        .empty-state p { margin-bottom: 20px; }
+
+        .export-output {
+            background: #0f0f23;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 30px;
+            display: none;
+        }
+        .export-output.show { display: block; }
+        .export-output h3 { margin-bottom: 15px; color: #4fc3f7; }
+        .export-output pre {
+            background: #1a1a2e;
+            padding: 15px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .export-output .copy-btn {
+            margin-top: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .count-badge {
+            background: #f5576c;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 1rem;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>My Favorites <span class="count-badge" id="countBadge">0</span></h1>
+            <p class="subtitle">All your selected photos in one place</p>
+        </header>
+
+        <div class="actions">
+            <button class="back-btn" onclick="window.location.href='index.html'">Back to Viewer</button>
+            <button class="export-btn" onclick="exportFavorites()">Export List</button>
+            <button class="clear-btn" onclick="clearAllFavorites()">Clear All</button>
+        </div>
+
+        <div id="photoGrid" class="photo-grid"></div>
+
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <h2>No Favorites Yet</h2>
+            <p>Go back to the viewer and mark some photos as favorites!</p>
+            <button class="back-btn" onclick="window.location.href='index.html'">Go to Viewer</button>
+        </div>
+
+        <div class="export-output" id="exportOutput">
+            <h3>Favorites List</h3>
+            <pre id="exportText"></pre>
+            <button class="copy-btn" onclick="copyToClipboard()">Copy to Clipboard</button>
+        </div>
+    </div>
+
+    <script>
+        // Photo mapping: displayName -> filename (same as main page)
+        const photoMap = {
+            "DSC_1551_3WBFQ.JPG": "001_DSC_1551_3WBFQ.png",
+            "DSC_1556_3WBFV.JPG": "002_DSC_1556_3WBFV.png",
+            "DSC_3217_3VN5Z.JPG": "003_DSC_3217_3VN5Z.png",
+            "DSC_3220_3VK0Z.JPG": "004_DSC_3220_3VK0Z.png",
+            "DSC_3222_3VN64.JPG": "005_DSC_3222_3VN64.png",
+            "DSC_3225_3VK17.JPG": "006_DSC_3225_3VK17.png",
+            "DSC_3819_3VPL6.JPG": "007_DSC_3819_3VPL6.png",
+            "DSC_1550_3WBFP.JPG": "008_DSC_1550_3WBFP.png",
+            "DSC_1555_3WBFU.JPG": "009_DSC_1555_3WBFU.png",
+            "DSC_3217_3VK0W.JPG": "010_DSC_3217_3VK0W.png",
+            "DSC_3219_3VN61.JPG": "011_DSC_3219_3VN61.png",
+            "DSC_3222_3VK12.JPG": "012_DSC_3222_3VK12.png",
+            "DSC_3224_3VN66.JPG": "013_DSC_3224_3VN66.png",
+            "DSC_3818_3VPL3.JPG": "014_DSC_3818_3VPL3.png",
+            "DSC_1549_3WBFN.JPG": "015_DSC_1549_3WBFN.png",
+            "DSC_1554_3WBFT.JPG": "016_DSC_1554_3WBFT.png",
+            "DSC_1559_3WBFY.JPG": "017_DSC_1559_3WBFY.png",
+            "DSC_3219_3VK0Y.JPG": "018_DSC_3219_3VK0Y.png",
+            "DSC_3221_3VN63.JPG": "019_DSC_3221_3VN63.png",
+            "DSC_3224_3VK15.JPG": "020_DSC_3224_3VK15.png",
+            "DSC_3226_3VN68.JPG": "021_DSC_3226_3VN68.png",
+            "DSC_1548_3WBFM.JPG": "022_DSC_1548_3WBFM.png",
+            "DSC_1553_3WBFS.JPG": "023_DSC_1553_3WBFS.png",
+            "DSC_1558_3WBFX.JPG": "024_DSC_1558_3WBFX.png",
+            "DSC_3218_3VN60.JPG": "025_DSC_3218_3VN60.png",
+            "DSC_3221_3VK11.JPG": "026_DSC_3221_3VK11.png",
+            "DSC_3223_3VN65.JPG": "027_DSC_3223_3VN65.png",
+            "DSC_3226_3VK19.JPG": "028_DSC_3226_3VK19.png",
+            "DSC_1547_3WBFL.JPG": "029_DSC_1547_3WBFL.png",
+            "DSC_1552_3WBFR.JPG": "030_DSC_1552_3WBFR.png",
+            "DSC_1557_3WBFW.JPG": "031_DSC_1557_3WBFW.png",
+            "DSC_3218_3VK0X.JPG": "032_DSC_3218_3VK0X.png",
+            "DSC_3220_3VN62.JPG": "033_DSC_3220_3VN62.png",
+            "DSC_3223_3VK13.JPG": "034_DSC_3223_3VK13.png",
+            "DSC_3225_3VN67.JPG": "035_DSC_3225_3VN67.png",
+            "DSC_3824_3VPLQ.JPG": "036_DSC_3824_3VPLQ.png",
+            "DSC_3829_3VPM0.JPG": "037_DSC_3829_3VPM0.png",
+            "DSC_3834_3VPMD.JPG": "038_DSC_3834_3VPMD.png",
+            "DSC_3840_3VKSU.JPG": "039_DSC_3840_3VKSU.png",
+            "DSC_4746_3W8R9.JPG": "040_DSC_4746_3W8R9.png",
+            "DSC_4751_3W8RO.JPG": "041_DSC_4751_3W8RO.png",
+            "DSC_4762_3UG17.JPG": "042_DSC_4762_3UG17.png",
+            "DSC_3823_3VPLO.JPG": "043_DSC_3823_3VPLO.png",
+            "DSC_3828_3VPLY.JPG": "044_DSC_3828_3VPLY.png",
+            "DSC_3833_3VPMA.JPG": "045_DSC_3833_3VPMA.png",
+            "DSC_3839_3VKSS.JPG": "046_DSC_3839_3VKSS.png",
+            "DSC_4745_3W8R7.JPG": "047_DSC_4745_3W8R7.png",
+            "DSC_4750_3W8RN.JPG": "048_DSC_4750_3W8RN.png",
+            "DSC_4761_3UG16.JPG": "049_DSC_4761_3UG16.png",
+            "DSC_3822_3VPLH.JPG": "050_DSC_3822_3VPLH.png",
+            "DSC_3827_3VPLV.JPG": "051_DSC_3827_3VPLV.png",
+            "DSC_3832_3VPM9.JPG": "052_DSC_3832_3VPM9.png",
+            "DSC_3838_3VKSR.JPG": "053_DSC_3838_3VKSR.png",
+            "DSC_4744_3W8R5.JPG": "054_DSC_4744_3W8R5.png",
+            "DSC_4749_3W8RM.JPG": "055_DSC_4749_3W8RM.png",
+            "DSC_4760_3UG15.JPG": "056_DSC_4760_3UG15.png",
+            "DSC_3821_3VPLB.JPG": "057_DSC_3821_3VPLB.png",
+            "DSC_3826_3VPLT.JPG": "058_DSC_3826_3VPLT.png",
+            "DSC_3831_3VPM8.JPG": "059_DSC_3831_3VPM8.png",
+            "DSC_3837_3VKSP.JPG": "060_DSC_3837_3VKSP.png",
+            "DSC_3842_3VKSW.JPG": "061_DSC_3842_3VKSW.png",
+            "DSC_4748_3W8RK.JPG": "062_DSC_4748_3W8RK.png",
+            "DSC_4753_3W8RR.JPG": "063_DSC_4753_3W8RR.png",
+            "DSC_3820_3VPL8.JPG": "064_DSC_3820_3VPL8.png",
+            "DSC_3825_3VPLR.JPG": "065_DSC_3825_3VPLR.png",
+            "DSC_3830_3VPM5.JPG": "066_DSC_3830_3VPM5.png",
+            "DSC_3836_3VKSO.JPG": "067_DSC_3836_3VKSO.png",
+            "DSC_3841_3VKSV.JPG": "068_DSC_3841_3VKSV.png",
+            "DSC_4747_3W8RJ.JPG": "069_DSC_4747_3W8RJ.png",
+            "DSC_4752_3W8RQ.JPG": "070_DSC_4752_3W8RQ.png",
+            "DSC_5200_3V4YH.JPG": "071_DSC_5200_3V4YH.png",
+            "DSC_5202_3VC53.JPG": "072_DSC_5202_3VC53.png",
+            "DSC_5205_3V4YN.JPG": "073_DSC_5205_3V4YN.png",
+            "DSC_5207_3VC58.JPG": "074_DSC_5207_3VC58.png",
+            "DSC_5210_3V4YS.JPG": "075_DSC_5210_3V4YS.png",
+            "DSC_5212_3VC5D.JPG": "076_DSC_5212_3VC5D.png",
+            "DSC_5215_3V4YX.JPG": "077_DSC_5215_3V4YX.png",
+            "DSC_5199_3VC50.JPG": "078_DSC_5199_3VC50.png",
+            "DSC_5202_3V4YK.JPG": "079_DSC_5202_3V4YK.png",
+            "DSC_5204_3VC55.JPG": "080_DSC_5204_3VC55.png",
+            "DSC_5207_3V4YP.JPG": "081_DSC_5207_3V4YP.png",
+            "DSC_5209_3VC5A.JPG": "082_DSC_5209_3VC5A.png",
+            "DSC_5212_3V4YU.JPG": "083_DSC_5212_3V4YU.png",
+            "DSC_5214_3VC5F.JPG": "084_DSC_5214_3VC5F.png",
+            "DSC_5199_3V4YG.JPG": "085_DSC_5199_3V4YG.png",
+            "DSC_5201_3VC52.JPG": "086_DSC_5201_3VC52.png",
+            "DSC_5204_3V4YM.JPG": "087_DSC_5204_3V4YM.png",
+            "DSC_5206_3VC57.JPG": "088_DSC_5206_3VC57.png",
+            "DSC_5209_3V4YR.JPG": "089_DSC_5209_3V4YR.png",
+            "DSC_5211_3VC5C.JPG": "090_DSC_5211_3VC5C.png",
+            "DSC_5214_3V4YW.JPG": "091_DSC_5214_3V4YW.png",
+            "DSC_5198_3VC4Z.JPG": "092_DSC_5198_3VC4Z.png",
+            "DSC_5201_3V4YJ.JPG": "093_DSC_5201_3V4YJ.png",
+            "DSC_5203_3VC54.JPG": "094_DSC_5203_3VC54.png",
+            "DSC_5206_3V4YO.JPG": "095_DSC_5206_3V4YO.png",
+            "DSC_5208_3VC59.JPG": "096_DSC_5208_3VC59.png",
+            "DSC_5211_3V4YT.JPG": "097_DSC_5211_3V4YT.png",
+            "DSC_5213_3VC5E.JPG": "098_DSC_5213_3VC5E.png",
+            "DSC_5198_3V4YF.JPG": "099_DSC_5198_3V4YF.png",
+            "DSC_5200_3VC51.JPG": "100_DSC_5200_3VC51.png",
+            "DSC_5203_3V4YL.JPG": "101_DSC_5203_3V4YL.png",
+            "DSC_5205_3VC56.JPG": "102_DSC_5205_3VC56.png",
+            "DSC_5208_3V4YQ.JPG": "103_DSC_5208_3V4YQ.png",
+            "DSC_5210_3VC5B.JPG": "104_DSC_5210_3VC5B.png",
+            "DSC_5213_3V4YV.JPG": "105_DSC_5213_3V4YV.png",
+            "DSC_5217_3VC5I.JPG": "106_DSC_5217_3VC5I.png",
+            "DSC_7681_3USZ7.JPG": "107_DSC_7681_3USZ7.png",
+            "DSC_7683_3USZK.JPG": "108_DSC_7683_3USZK.png",
+            "DSC_7686_3USZR.JPG": "109_DSC_7686_3USZR.png",
+            "DSC_7688_3UT02.JPG": "110_DSC_7688_3UT02.png",
+            "DSC_7691_3UT0A.JPG": "111_DSC_7691_3UT0A.png",
+            "DSC_7693_3UT0K.JPG": "112_DSC_7693_3UT0K.png",
+            "DSC_5217_3V4YZ.JPG": "113_DSC_5217_3V4YZ.png",
+            "DSC_5219_3VC5K.JPG": "114_DSC_5219_3VC5K.png",
+            "DSC_7683_3USZH.JPG": "115_DSC_7683_3USZH.png",
+            "DSC_7685_3USZQ.JPG": "116_DSC_7685_3USZQ.png",
+            "DSC_7688_3USZZ.JPG": "117_DSC_7688_3USZZ.png",
+            "DSC_7690_3UT09.JPG": "118_DSC_7690_3UT09.png",
+            "DSC_7693_3UT0I.JPG": "119_DSC_7693_3UT0I.png",
+            "DSC_5216_3VC5H.JPG": "120_DSC_5216_3VC5H.png",
+            "DSC_5219_3V4Z1.JPG": "121_DSC_5219_3V4Z1.png",
+            "DSC_7682_3USZG.JPG": "122_DSC_7682_3USZG.png",
+            "DSC_7685_3USZO.JPG": "123_DSC_7685_3USZO.png",
+            "DSC_7687_3USZY.JPG": "124_DSC_7687_3USZY.png",
+            "DSC_7690_3UT07.JPG": "125_DSC_7690_3UT07.png",
+            "DSC_7692_3UT0H.JPG": "126_DSC_7692_3UT0H.png",
+            "DSC_5216_3V4YY.JPG": "127_DSC_5216_3V4YY.png",
+            "DSC_5218_3VC5J.JPG": "128_DSC_5218_3VC5J.png",
+            "DSC_7682_3USZD.JPG": "129_DSC_7682_3USZD.png",
+            "DSC_7684_3USZN.JPG": "130_DSC_7684_3USZN.png",
+            "DSC_7687_3USZW.JPG": "131_DSC_7687_3USZW.png",
+            "DSC_7689_3UT06.JPG": "132_DSC_7689_3UT06.png",
+            "DSC_7692_3UT0E.JPG": "133_DSC_7692_3UT0E.png",
+            "DSC_5215_3VC5G.JPG": "134_DSC_5215_3VC5G.png",
+            "DSC_5218_3V4Z0.JPG": "135_DSC_5218_3V4Z0.png",
+            "DSC_7681_3USZC.JPG": "136_DSC_7681_3USZC.png",
+            "DSC_7684_3USZL.JPG": "137_DSC_7684_3USZL.png",
+            "DSC_7686_3USZU.JPG": "138_DSC_7686_3USZU.png",
+            "DSC_7689_3UT03.JPG": "139_DSC_7689_3UT03.png",
+            "DSC_7691_3UT0D.JPG": "140_DSC_7691_3UT0D.png",
+            "DSC_7696_3UT0U.JPG": "141_DSC_7696_3UT0U.png",
+            "DSC_7698_3UT18.JPG": "142_DSC_7698_3UT18.png",
+            "DSC_7859_3USPJ.JPG": "143_DSC_7859_3USPJ.png",
+            "DSC_7864_3USPQ.JPG": "144_DSC_7864_3USPQ.png",
+            "DSC_7869_3USPZ.JPG": "145_DSC_7869_3USPZ.png",
+            "DSC_7874_3USQ8.JPG": "146_DSC_7874_3USQ8.png",
+            "DSC_7880_3USQI.JPG": "147_DSC_7880_3USQI.png",
+            "DSC_7695_3UT0T.JPG": "148_DSC_7695_3UT0T.png",
+            "DSC_7698_3UT14.JPG": "149_DSC_7698_3UT14.png",
+            "DSC_7700_3UT1E.JPG": "150_DSC_7700_3UT1E.png",
+            "DSC_7863_3USPP.JPG": "151_DSC_7863_3USPP.png",
+            "DSC_7868_3USPY.JPG": "152_DSC_7868_3USPY.png",
+            "DSC_7873_3USQ7.JPG": "153_DSC_7873_3USQ7.png",
+            "DSC_7879_3USQH.JPG": "154_DSC_7879_3USQH.png",
+            "DSC_7695_3UT0Q.JPG": "155_DSC_7695_3UT0Q.png",
+            "DSC_7697_3UT13.JPG": "156_DSC_7697_3UT13.png",
+            "DSC_7700_3UT1C.JPG": "157_DSC_7700_3UT1C.png",
+            "DSC_7862_3USPO.JPG": "158_DSC_7862_3USPO.png",
+            "DSC_7867_3USPV.JPG": "159_DSC_7867_3USPV.png",
+            "DSC_7872_3USQ5.JPG": "160_DSC_7872_3USQ5.png",
+            "DSC_7878_3USQE.JPG": "161_DSC_7878_3USQE.png",
+            "DSC_7694_3UT0P.JPG": "162_DSC_7694_3UT0P.png",
+            "DSC_7697_3UT0X.JPG": "163_DSC_7697_3UT0X.png",
+            "DSC_7699_3UT1B.JPG": "164_DSC_7699_3UT1B.png",
+            "DSC_7861_3USPL.JPG": "165_DSC_7861_3USPL.png",
+            "DSC_7866_3USPU.JPG": "166_DSC_7866_3USPU.png",
+            "DSC_7871_3USQ3.JPG": "167_DSC_7871_3USQ3.png",
+            "DSC_7876_3USQA.JPG": "168_DSC_7876_3USQA.png",
+            "DSC_7694_3UT0M.JPG": "169_DSC_7694_3UT0M.png",
+            "DSC_7696_3UT0W.JPG": "170_DSC_7696_3UT0W.png",
+            "DSC_7699_3UT19.JPG": "171_DSC_7699_3UT19.png",
+            "DSC_7860_3USPK.JPG": "172_DSC_7860_3USPK.png",
+            "DSC_7865_3USPR.JPG": "173_DSC_7865_3USPR.png",
+            "DSC_7870_3USQ2.JPG": "174_DSC_7870_3USQ2.png",
+            "DSC_7875_3USQ9.JPG": "175_DSC_7875_3USQ9.png",
+            "DSC_7885_3USQT.JPG": "176_DSC_7885_3USQT.png",
+            "DSC_8812_3VBHJ.JPG": "177_DSC_8812_3VBHJ.png",
+            "DSC_8817_3VBHO.JPG": "178_DSC_8817_3VBHO.png",
+            "DSC_8883_3UR6N.JPG": "179_DSC_8883_3UR6N.png",
+            "DSC_8888_3UR6U.JPG": "180_DSC_8888_3UR6U.png",
+            "DSC_9980_3UYDN.JPG": "181_DSC_9980_3UYDN.png",
+            "DSC_9985_3UYDU.JPG": "182_DSC_9985_3UYDU.png",
+            "DSC_7884_3USQS.JPG": "183_DSC_7884_3USQS.png",
+            "DSC_8811_3VBHI.JPG": "184_DSC_8811_3VBHI.png",
+            "DSC_8816_3VBHN.JPG": "185_DSC_8816_3VBHN.png",
+            "DSC_8881_3UR6L.JPG": "186_DSC_8881_3UR6L.png",
+            "DSC_8887_3UR6T.JPG": "187_DSC_8887_3UR6T.png",
+            "DSC_9979_3UYDM.JPG": "188_DSC_9979_3UYDM.png",
+            "DSC_9984_3UYDS.JPG": "189_DSC_9984_3UYDS.png",
+            "DSC_7883_3USQP.JPG": "190_DSC_7883_3USQP.png",
+            "DSC_8810_3VBHH.JPG": "191_DSC_8810_3VBHH.png",
+            "DSC_8815_3VBHM.JPG": "192_DSC_8815_3VBHM.png",
+            "DSC_8880_3UR6K.JPG": "193_DSC_8880_3UR6K.png",
+            "DSC_8886_3UR6R.JPG": "194_DSC_8886_3UR6R.png",
+            "DSC_8891_3UR6X.JPG": "195_DSC_8891_3UR6X.png",
+            "DSC_9983_3UYDR.JPG": "196_DSC_9983_3UYDR.png",
+            "DSC_7882_3USQM.JPG": "197_DSC_7882_3USQM.png",
+            "DSC_7887_3USQV.JPG": "198_DSC_7887_3USQV.png",
+            "DSC_8814_3VBHL.JPG": "199_DSC_8814_3VBHL.png",
+            "DSC_8819_3VBHQ.JPG": "200_DSC_8819_3VBHQ.png",
+            "DSC_8885_3UR6Q.JPG": "201_DSC_8885_3UR6Q.png",
+            "DSC_8890_3UR6W.JPG": "202_DSC_8890_3UR6W.png",
+            "DSC_9982_3UYDQ.JPG": "203_DSC_9982_3UYDQ.png",
+            "DSC_7881_3USQL.JPG": "204_DSC_7881_3USQL.png",
+            "DSC_7886_3USQU.JPG": "205_DSC_7886_3USQU.png",
+            "DSC_8813_3VBHK.JPG": "206_DSC_8813_3VBHK.png",
+            "DSC_8818_3VBHP.JPG": "207_DSC_8818_3VBHP.png",
+            "DSC_8884_3UR6O.JPG": "208_DSC_8884_3UR6O.png",
+            "DSC_8889_3UR6V.JPG": "209_DSC_8889_3UR6V.png",
+            "DSC_9981_3UYDP.JPG": "210_DSC_9981_3UYDP.png",
+            "DSC_9990_3UYE0.JPG": "211_DSC_9990_3UYE0.png",
+            "DSC_1545_3WBFI.JPG": "212_DSC_1545_3WBFI.png",
+            "DSC_9989_3UYDZ.JPG": "213_DSC_9989_3UYDZ.png",
+            "DSC_9994_3UYE6.JPG": "214_DSC_9994_3UYE6.png",
+            "DSC_9988_3UYDX.JPG": "215_DSC_9988_3UYDX.png",
+            "DSC_9993_3UYE4.JPG": "216_DSC_9993_3UYE4.png",
+            "DSC_9987_3UYDW.JPG": "217_DSC_9987_3UYDW.png",
+            "DSC_9992_3UYE3.JPG": "218_DSC_9992_3UYE3.png",
+            "DSC_9986_3UYDV.JPG": "219_DSC_9986_3UYDV.png",
+            "DSC_9991_3UYE1.JPG": "220_DSC_9991_3UYE1.png",
+            "DSC_1546_3WBFK.JPG": "221_DSC_1546_3WBFK.png"
+        };
+
+        let favorites = new Set();
+
+        function loadFavorites() {
+            const saved = localStorage.getItem('photoFavorites');
+            if (saved) {
+                favorites = new Set(JSON.parse(saved));
+            }
+            renderFavorites();
+        }
+
+        function saveFavorites() {
+            localStorage.setItem('photoFavorites', JSON.stringify([...favorites]));
+        }
+
+        function renderFavorites() {
+            const grid = document.getElementById('photoGrid');
+            const emptyState = document.getElementById('emptyState');
+            const countBadge = document.getElementById('countBadge');
+
+            countBadge.textContent = favorites.size;
+
+            if (favorites.size === 0) {
+                grid.style.display = 'none';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            grid.style.display = 'grid';
+            emptyState.style.display = 'none';
+
+            grid.innerHTML = [...favorites].map(displayName => {
+                const filename = photoMap[displayName] || displayName;
+                return `
+                    <div class="photo-card">
+                        <img src="final_photos/${filename}" alt="${displayName}">
+                        <div class="photo-info">
+                            <div class="photo-name" title="${displayName}">${displayName}</div>
+                            <button class="remove-btn" onclick="removeFavorite('${displayName}')">Remove from Favorites</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function removeFavorite(displayName) {
+            favorites.delete(displayName);
+            saveFavorites();
+            renderFavorites();
+        }
+
+        function clearAllFavorites() {
+            if (confirm('Are you sure you want to remove all favorites?')) {
+                favorites.clear();
+                saveFavorites();
+                renderFavorites();
+            }
+        }
+
+        function exportFavorites() {
+            const output = document.getElementById('exportOutput');
+            const text = document.getElementById('exportText');
+            if (favorites.size === 0) {
+                text.textContent = 'No favorites selected.';
+            } else {
+                text.textContent = [...favorites].join('\n');
+            }
+            output.classList.add('show');
+        }
+
+        function copyToClipboard() {
+            if (favorites.size === 0) {
+                alert('No favorites to copy!');
+                return;
+            }
+            navigator.clipboard.writeText([...favorites].join('\n')).then(() => {
+                alert('Favorites list copied to clipboard!');
+            });
+        }
+
+        // Listen for storage changes from main page
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'photoFavorites') {
+                loadFavorites();
+            }
+        });
+
+        loadFavorites();
+    </script>
+</body>
+</html>
